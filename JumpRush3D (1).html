@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Jump Rush 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-night:#0a0e1a;
+    --panel:rgba(12,18,32,0.62);
+    --panel-edge:rgba(53,224,224,0.35);
+    --cyan:#35e0e0;
+    --amber:#ffb020;
+    --red:#ff4d6d;
+    --ink:#eaf2f6;
+    --ink-dim:#8ea0b3;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg-night);
+    font-family:'Rajdhani',sans-serif;color:var(--ink);}
+  #gameCanvas{display:block;width:100%;height:100%;}
+
+  .mono{font-family:'Space Mono',monospace;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+
+  .stat-panel{
+    position:absolute;top:18px;left:18px;
+    display:flex;gap:0;
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    clip-path:polygon(0 0, 100% 0, 96% 100%, 0% 100%);
+    backdrop-filter:blur(6px);
+    padding:10px 26px 10px 18px;
+  }
+  .stat{padding:0 16px;border-right:1px solid rgba(255,255,255,0.08);text-align:left;}
+  .stat:last-child{border-right:none;}
+  .stat-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-dim);}
+  .stat-value{font-size:22px;font-weight:700;line-height:1.15;}
+  #scoreVal{color:var(--amber);}
+  #timeVal{color:var(--cyan);}
+  #livesVal{color:var(--red);}
+
+  #gearBtn{
+    position:absolute;top:18px;right:18px;pointer-events:all;
+    width:44px;height:44px;border-radius:50%;
+    background:var(--panel);border:1px solid var(--panel-edge);
+    color:var(--ink);font-size:20px;cursor:pointer;
+  }
+  #gearBtn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+  #hint{
+    position:absolute;bottom:18px;left:50%;transform:translateX(-50%);
+    background:var(--panel);border:1px solid var(--panel-edge);
+    padding:6px 18px;font-size:13px;letter-spacing:1px;color:var(--ink-dim);
+    clip-path:polygon(3% 0,97% 0,100% 100%,0% 100%);
+  }
+  #hint b{color:var(--cyan);}
+
+  /* ---------- Settings panel ---------- */
+  #settingsPanel{
+    position:absolute;top:70px;right:18px;width:240px;pointer-events:all;
+    background:var(--panel);border:1px solid var(--panel-edge);
+    padding:16px 18px 18px;display:none;backdrop-filter:blur(8px);
+  }
+  #settingsPanel.open{display:block;}
+  #settingsPanel h3{margin:0 0 12px;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);}
+  .set-row{margin-bottom:12px;}
+  .set-row label{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-dim);margin-bottom:4px;}
+  .set-row input[type=range]{width:100%;accent-color:var(--cyan);}
+  .toggle-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:12px;color:var(--ink-dim);}
+  .switch{position:relative;width:38px;height:20px;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider-tg{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,0.15);border-radius:20px;transition:.2s;}
+  .slider-tg:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background:var(--ink);border-radius:50%;transition:.2s;}
+  input:checked + .slider-tg{background:var(--cyan);}
+  input:checked + .slider-tg:before{transform:translateX(18px);}
+  #restartBtn2{
+    width:100%;padding:9px 0;background:transparent;border:1px solid var(--cyan);color:var(--cyan);
+    font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;cursor:pointer;margin-top:4px;
+  }
+  #restartBtn2:hover{background:var(--cyan);color:#04222a;}
+
+  /* ---------- Overlays ---------- */
+  .overlay{
+    position:fixed;top:0;left:0;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, rgba(10,14,26,0.75) 0%, rgba(6,8,16,0.95) 100%);
+    z-index:20;
+  }
+  .overlay.hidden{display:none;}
+  .card{
+    background:var(--panel);border:1px solid var(--panel-edge);
+    padding:40px 46px;text-align:center;max-width:420px;
+    clip-path:polygon(2% 0,98% 0,100% 92%,98% 100%,2% 100%,0 8%);
+  }
+  .card h1{margin:0 0 6px;font-size:38px;letter-spacing:3px;color:var(--cyan);text-shadow:0 0 18px rgba(53,224,224,0.5);}
+  .card .sub{color:var(--ink-dim);font-size:13px;letter-spacing:2px;text-transform:uppercase;margin-bottom:22px;}
+  .card p{font-size:14px;color:var(--ink-dim);line-height:1.7;margin:6px 0;}
+  .card .big-stat{font-size:30px;color:var(--amber);font-weight:700;margin:14px 0;}
+  .btn-main{
+    margin-top:20px;padding:12px 36px;background:var(--cyan);border:none;color:#04222a;
+    font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;
+    cursor:pointer;text-transform:uppercase;
+  }
+  .btn-main:hover{background:#5cf0f0;}
+  .key{display:inline-block;border:1px solid var(--ink-dim);border-radius:4px;padding:1px 8px;margin:0 2px;font-family:'Space Mono',monospace;color:var(--ink);}
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="stat-panel">
+    <div class="stat"><div class="stat-label">Skor</div><div class="stat-value mono" id="scoreVal">0</div></div>
+    <div class="stat"><div class="stat-label">Waktu</div><div class="stat-value mono" id="timeVal">0.0</div></div>
+    <div class="stat"><div class="stat-label">Nyawa</div><div class="stat-value mono" id="livesVal">♥♥♥</div></div>
+  </div>
+
+  <button id="gearBtn" title="Pengaturan">⚙</button>
+
+  <div id="settingsPanel">
+    <h3>Pengaturan</h3>
+    <div class="set-row">
+      <label><span>Jarak Kamera</span><span id="camValLabel" class="mono">8</span></label>
+      <input type="range" id="camDist" min="5" max="14" value="8" step="0.5">
+    </div>
+    <div class="set-row">
+      <label><span>Kecepatan Gerak</span><span id="spdValLabel" class="mono">0.16</span></label>
+      <input type="range" id="spdVal" min="0.10" max="0.26" value="0.16" step="0.01">
+    </div>
+    <div class="toggle-row">
+      <span>Bayangan (Shadow)</span>
+      <label class="switch"><input type="checkbox" id="shadowToggle" checked><span class="slider-tg"></span></label>
+    </div>
+    <div class="toggle-row">
+      <span>Efek Suara</span>
+      <label class="switch"><input type="checkbox" id="sfxToggle" checked><span class="slider-tg"></span></label>
+    </div>
+    <button id="restartBtn2">Ulangi Permainan</button>
+  </div>
+
+  <div id="hint">Gerak <b>W A S D</b> &nbsp;|&nbsp; Lompat <b>SPASI</b></div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="sub">Simulasi Game Platformer 3D</div>
+    <h1>JUMP RUSH 3D</h1>
+    <p>Lari, lompati jurang, hindari rintangan dinamis, dan kumpulkan koin secepat mungkin menuju garis akhir.</p>
+    <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> gerak &nbsp; <span class="key">SPASI</span> lompat</p>
+    <button class="btn-main" id="startBtn">Mulai</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winOverlay">
+  <div class="card">
+    <div class="sub">Garis Akhir Tercapai</div>
+    <h1 style="color:var(--amber);text-shadow:0 0 18px rgba(255,176,32,.5);">MENANG!</h1>
+    <div class="big-stat">Skor: <span id="winScore">0</span></div>
+    <p>Waktu tempuh: <span id="winTime" class="mono"></span> detik</p>
+    <button class="btn-main" id="restartBtnWin">Main Lagi</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="loseOverlay">
+  <div class="card">
+    <div class="sub">Nyawa Habis</div>
+    <h1 style="color:var(--red);text-shadow:0 0 18px rgba(255,77,109,.5);">GAME OVER</h1>
+    <div class="big-stat" id="loseScore">Skor: 0</div>
+    <button class="btn-main" id="restartBtnLose">Coba Lagi</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script>
+(function(){
+
+/* ============================================================
+   AUDIO — simple synthesized SFX, no external files
+   ============================================================ */
+let actx = null, sfxOn = true;
+function ensureAudio(){ if(!actx){ actx = new (window.AudioContext||window.webkitAudioContext)(); } }
+function beep(freq, dur, type, vol){
+  if(!sfxOn || !actx) return;
+  const o = actx.createOscillator(); const g = actx.createGain();
+  o.type = type||'sine'; o.frequency.value = freq;
+  g.gain.value = vol||0.08;
+  o.connect(g); g.connect(actx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+  o.stop(actx.currentTime + dur);
+}
+const sfx = {
+  jump: ()=>beep(420,0.15,'square',0.06),
+  coin: ()=>beep(880,0.12,'sine',0.08),
+  hit:  ()=>beep(120,0.3,'sawtooth',0.09),
+  win:  ()=>{beep(523,0.15,'sine',0.1); setTimeout(()=>beep(659,0.15,'sine',0.1),140); setTimeout(()=>beep(784,0.25,'sine',0.1),280);}
+};
+
+/* ============================================================
+   TEXTURES — generated procedurally on canvas (texture mapping)
+   ============================================================ */
+function makeCheckerTexture(c1,c2,size){
+  const cnv = document.createElement('canvas'); cnv.width=cnv.height=128;
+  const ctx = cnv.getContext('2d');
+  const n = size||8, cell=128/n;
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    ctx.fillStyle = (x+y)%2===0 ? c1 : c2;
+    ctx.fillRect(x*cell,y*cell,cell,cell);
+  }
+  const tex = new THREE.CanvasTexture(cnv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+function makeStripeTexture(c1,c2){
+  const cnv=document.createElement('canvas'); cnv.width=cnv.height=64;
+  const ctx=cnv.getContext('2d');
+  ctx.fillStyle=c1; ctx.fillRect(0,0,64,64);
+  ctx.fillStyle=c2;
+  for(let i=0;i<64;i+=16) ctx.fillRect(0,i,64,8);
+  return new THREE.CanvasTexture(cnv);
+}
+function makeDotTexture(c1,c2){
+  const cnv=document.createElement('canvas'); cnv.width=cnv.height=64;
+  const ctx=cnv.getContext('2d');
+  ctx.fillStyle=c1; ctx.fillRect(0,0,64,64);
+  ctx.fillStyle=c2;
+  ctx.beginPath(); ctx.arc(32,32,14,0,Math.PI*2); ctx.fill();
+  return new THREE.CanvasTexture(cnv);
+}
+
+const groundTex = makeCheckerTexture('#1b2740','#22314f',10);
+groundTex.repeat.set(4,10);
+const playerTex = makeStripeTexture('#35e0e0','#0f8a8a');
+const wallTex = makeCheckerTexture('#3a2350','#54307a',4);
+const sliderTex = makeStripeTexture('#ff4d6d','#a3283f');
+const coinTex = makeDotTexture('#ffdf80','#ffb020');
+const flagTex = makeStripeTexture('#ffb020','#0a0e1a');
+
+/* ============================================================
+   THREE.JS SCENE
+   ============================================================ */
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0e1a);
+scene.fog = new THREE.Fog(0x0a0e1a, 30, 90);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth/window.innerHeight, 0.1, 300);
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* -------- Lighting -------- */
+const ambient = new THREE.AmbientLight(0x8fb0ff, 0.55);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xffe3b0, 1.1);
+sun.position.set(12, 20, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-40; sun.shadow.camera.right=40;
+sun.shadow.camera.top=40; sun.shadow.camera.bottom=-40;
+sun.shadow.camera.far=80;
+scene.add(sun);
+const rim = new THREE.PointLight(0x35e0e0, 0.6, 40);
+rim.position.set(-8,6,-4);
+scene.add(rim);
+
+/* ============================================================
+   PHYSICS WORLD (Cannon.js)
+   ============================================================ */
+const world = new CANNON.World();
+world.gravity.set(0,-18,0);
+world.broadphase = new CANNON.NaiveBroadphase();
+world.solver.iterations = 10;
+
+const matGround = new CANNON.Material('ground');
+const matPlayer = new CANNON.Material('player');
+world.addContactMaterial(new CANNON.ContactMaterial(matGround, matPlayer, {friction:0.35, restitution:0.0}));
+
+/* ============================================================
+   LEVEL LAYOUT — segments (with gaps), obstacles, coins, finish
+   ============================================================ */
+const HALF_W = 5;
+// [zStart, zEnd] each segment, player runs toward -Z
+const segments = [
+  {z0: 9,   z1: -8},
+  {z0: -10, z1: -28},
+  {z0: -30, z1: -48},
+  {z0: -50, z1: -68},
+  {z0: -70, z1: -102},
+];
+const checkpoints = segments.map(s=>s.z0);
+
+const jumpables = []; // meshes the player can stand on (ground + static obstacles top not needed, raycast handles ground only)
+const groundBodies = [];
+
+function addGroundSegment(seg){
+  const len = seg.z0 - seg.z1;
+  const cz = (seg.z0+seg.z1)/2;
+  const geo = new THREE.BoxGeometry(HALF_W*2, 1, len);
+  const mat = new THREE.MeshStandardMaterial({map: groundTex, roughness:0.9});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, -0.5, cz);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  jumpables.push(mesh);
+
+  const body = new CANNON.Body({mass:0, material: matGround});
+  body.addShape(new CANNON.Box(new CANNON.Vec3(HALF_W,0.5,len/2)));
+  body.position.set(0,-0.5,cz);
+  world.addBody(body);
+  groundBodies.push(body);
+}
+segments.forEach(addGroundSegment);
+
+/* -------- Static wall obstacles (must jump over) -------- */
+const staticObstacles = [];
+function addStaticWall(z, height, xCenter, width){
+  const geo = new THREE.BoxGeometry(width, height, 0.8);
+  const mat = new THREE.MeshStandardMaterial({map: wallTex, roughness:0.8});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(xCenter, height/2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+  const body = new CANNON.Body({mass:0, material: matGround});
+  body.addShape(new CANNON.Box(new CANNON.Vec3(width/2, height/2, 0.4)));
+  body.position.copy(mesh.position);
+  world.addBody(body);
+  staticObstacles.push(mesh);
+}
+addStaticWall(-18, 0.9, 0, 10);
+addStaticWall(-40, 1.1, 0, 10);
+addStaticWall(-62, 0.9, 0, 10);
+
+/* -------- Dynamic sliding obstacles (rintangan dinamis) -------- */
+const dynamicObstacles = [];
+function addSlider(zCenter, amplitude, speed, height){
+  const geo = new THREE.BoxGeometry(2.2, height, 1.6);
+  const mat = new THREE.MeshStandardMaterial({map: sliderTex, roughness:0.6, emissive:0x330008, emissiveIntensity:0.3});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, height/2, zCenter);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  dynamicObstacles.push({mesh, zCenter, amplitude, speed, phase: Math.random()*Math.PI*2, height});
+}
+addSlider(-23, 3.0, 1.1, 1.4);
+addSlider(-45, 3.4, 0.9, 1.4);
+addSlider(-75, 3.2, 1.3, 1.6);
+
+/* -------- Coins -------- */
+const coins = [];
+function addCoin(x,y,z){
+  const geo = new THREE.TorusGeometry(0.35,0.13,10,16);
+  const mat = new THREE.MeshStandardMaterial({map: coinTex, emissive:0x5a3c00, emissiveIntensity:0.4, metalness:0.4, roughness:0.3});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x,y,z);
+  mesh.rotation.x = Math.PI/2;
+  mesh.castShadow = true;
+  scene.add(mesh);
+  coins.push({mesh, collected:false});
+}
+const coinLayout = [
+  [0,1.2,4],[-2,1.2,-2],[2,1.2,-5],[0,1.6,-14],
+  [-3,1.2,-20],[3,1.2,-33],[0,1.2,-37],[-2,1.4,-42],
+  [2,1.2,-53],[0,1.2,-58],[-3,1.2,-65],[0,1.6,-73],
+  [3,1.2,-80],[-2,1.2,-87],[0,1.4,-93]
+];
+coinLayout.forEach(c=>addCoin(c[0],c[1],c[2]));
+
+/* -------- Finish flag -------- */
+const finishZ = -98;
+const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,4,8), new THREE.MeshStandardMaterial({color:0x888888}));
+flagPole.position.set(0,2,finishZ);
+flagPole.castShadow = true;
+scene.add(flagPole);
+const flagCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.6,1), new THREE.MeshStandardMaterial({map:flagTex, side:THREE.DoubleSide}));
+flagCloth.position.set(0.85,3.4,finishZ);
+scene.add(flagCloth);
+const finishGlow = new THREE.PointLight(0xffb020, 1.2, 12);
+finishGlow.position.set(0,2,finishZ);
+scene.add(finishGlow);
+
+/* ============================================================
+   PLAYER
+   ============================================================ */
+const playerRadius = 0.5;
+const playerMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(playerRadius, 24, 24),
+  new THREE.MeshStandardMaterial({map: playerTex, roughness:0.4, metalness:0.1})
+);
+playerMesh.castShadow = true;
+scene.add(playerMesh);
+
+const playerBody = new CANNON.Body({
+  mass: 1,
+  material: matPlayer,
+  shape: new CANNON.Sphere(playerRadius),
+  linearDamping: 0.55,
+  angularDamping: 1.0,
+});
+playerBody.position.set(0, 2, 8);
+world.addBody(playerBody);
+
+/* ============================================================
+   PARTICLE SYSTEM
+   ============================================================ */
+const particleGroups = [];
+function spawnBurst(pos, color, count){
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array((count||18)*3);
+  const velocities = [];
+  for(let i=0;i<(count||18);i++){
+    positions[i*3]=pos.x; positions[i*3+1]=pos.y; positions[i*3+2]=pos.z;
+    velocities.push(new THREE.Vector3((Math.random()-0.5)*4, Math.random()*4+1.5, (Math.random()-0.5)*4));
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const mat = new THREE.PointsMaterial({color, size:0.14, transparent:true, opacity:1});
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  particleGroups.push({points, velocities, life:0, maxLife:0.8});
+}
+function updateParticles(dt){
+  for(let i=particleGroups.length-1;i>=0;i--){
+    const g = particleGroups[i];
+    g.life += dt;
+    const pos = g.points.geometry.attributes.position.array;
+    for(let j=0;j<g.velocities.length;j++){
+      g.velocities[j].y -= 9*dt;
+      pos[j*3]   += g.velocities[j].x*dt;
+      pos[j*3+1] += g.velocities[j].y*dt;
+      pos[j*3+2] += g.velocities[j].z*dt;
+    }
+    g.points.geometry.attributes.position.needsUpdate = true;
+    g.points.material.opacity = Math.max(0, 1 - g.life/g.maxLife);
+    if(g.life > g.maxLife){ scene.remove(g.points); particleGroups.splice(i,1); }
+  }
+}
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+const keys = {};
+window.addEventListener('keydown', e=>{ keys[e.code]=true; });
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+let moveSpeed = 0.16;
+let camDistance = 8;
+document.getElementById('spdVal').addEventListener('input', e=>{
+  moveSpeed = parseFloat(e.target.value);
+  document.getElementById('spdValLabel').textContent = moveSpeed.toFixed(2);
+});
+document.getElementById('camDist').addEventListener('input', e=>{
+  camDistance = parseFloat(e.target.value);
+  document.getElementById('camValLabel').textContent = camDistance;
+});
+document.getElementById('shadowToggle').addEventListener('change', e=>{
+  renderer.shadowMap.enabled = e.target.checked;
+  sun.castShadow = e.target.checked;
+  [playerMesh,...staticObstacles,...dynamicObstacles.map(o=>o.mesh)].forEach(m=>m.castShadow=e.target.checked);
+});
+document.getElementById('sfxToggle').addEventListener('change', e=>{ sfxOn = e.target.checked; });
+
+document.getElementById('gearBtn').addEventListener('click', ()=>{
+  document.getElementById('settingsPanel').classList.toggle('open');
+});
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+let score = 0, lives = 3, elapsed = 0, running = false, currentCheckpoint = 0;
+const scoreEl = document.getElementById('scoreVal');
+const timeEl = document.getElementById('timeVal');
+const livesEl = document.getElementById('livesVal');
+
+function updateHUD(){
+  scoreEl.textContent = score;
+  timeEl.textContent = elapsed.toFixed(1);
+  livesEl.textContent = '♥'.repeat(Math.max(lives,0)) + '·'.repeat(Math.max(3-lives,0));
+}
+
+function respawnAt(z){
+  playerBody.velocity.set(0,0,0);
+  playerBody.angularVelocity.set(0,0,0);
+  playerBody.position.set(0, 2.5, z);
+}
+
+function loseLife(){
+  lives -= 1;
+  sfx.hit();
+  spawnBurst(playerMesh.position, 0xff4d6d, 24);
+  updateHUD();
+  if(lives<=0){ endGame(false); return; }
+  respawnAt(checkpoints[currentCheckpoint]);
+}
+
+function endGame(won){
+  running = false;
+  if(won){
+    sfx.win();
+    document.getElementById('winScore').textContent = score;
+    document.getElementById('winTime').textContent = elapsed.toFixed(1);
+    document.getElementById('winOverlay').classList.remove('hidden');
+  } else {
+    document.getElementById('loseScore').textContent = 'Skor: '+score;
+    document.getElementById('loseOverlay').classList.remove('hidden');
+  }
+}
+
+function resetGame(){
+  score = 0; lives = 3; elapsed = 0; currentCheckpoint = 0; running = true;
+  coins.forEach(c=>{ c.collected=false; c.mesh.visible = true; });
+  respawnAt(checkpoints[0]);
+  updateHUD();
+  document.getElementById('winOverlay').classList.add('hidden');
+  document.getElementById('loseOverlay').classList.add('hidden');
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+let canJump = false;
+const raycaster = new THREE.Raycaster();
+const downVec = new THREE.Vector3(0,-1,0);
+
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if(running){
+    elapsed += dt;
+
+    // --- movement ---
+    let vx=0, vz=0;
+    if(keys['KeyW']||keys['ArrowUp'])    vz -= 1;
+    if(keys['KeyS']||keys['ArrowDown'])  vz += 1;
+    if(keys['KeyA']||keys['ArrowLeft'])  vx -= 1;
+    if(keys['KeyD']||keys['ArrowRight']) vx += 1;
+    const len = Math.hypot(vx,vz);
+    if(len>0){ vx/=len; vz/=len; }
+    playerBody.velocity.x = vx * moveSpeed * 60 * dt * 10;
+    playerBody.velocity.z = vz * moveSpeed * 60 * dt * 10;
+
+    // --- ground check via raycast ---
+    raycaster.set(new THREE.Vector3(playerBody.position.x, playerBody.position.y, playerBody.position.z), downVec);
+    const hits = raycaster.intersectObjects(jumpables);
+    canJump = hits.length>0 && hits[0].distance < playerRadius + 0.25;
+
+    if(keys['Space'] && canJump){
+      playerBody.velocity.y = 7.2;
+      sfx.jump();
+    }
+
+    // --- physics step ---
+    world.step(1/60, dt, 3);
+
+    // sync dynamic obstacles
+    const t = elapsed;
+    dynamicObstacles.forEach(o=>{
+      const x = Math.sin(t*o.speed + o.phase) * o.amplitude;
+      o.mesh.position.x = x;
+    });
+
+    // sync player mesh
+    playerMesh.position.copy(playerBody.position);
+    playerMesh.quaternion.copy(playerBody.quaternion);
+
+    // --- fell into a gap ---
+    if(playerBody.position.y < -6){
+      loseLife();
+    }
+
+    // --- checkpoint progression ---
+    for(let i=currentCheckpoint+1;i<checkpoints.length;i++){
+      if(playerBody.position.z <= checkpoints[i] + 2){ currentCheckpoint = i; }
+    }
+
+    // --- collide with dynamic obstacles ---
+    dynamicObstacles.forEach(o=>{
+      const dx = playerMesh.position.x - o.mesh.position.x;
+      const dz = playerMesh.position.z - o.mesh.position.z;
+      const dy = playerMesh.position.y - o.mesh.position.y;
+      if(Math.abs(dx)<1.3 && Math.abs(dz)<1.1 && Math.abs(dy)<o.height/2+playerRadius && !o.hitCooldown){
+        o.hitCooldown = true;
+        setTimeout(()=>o.hitCooldown=false, 900);
+        loseLife();
+      }
+    });
+
+    // --- coins ---
+    coins.forEach(c=>{
+      if(c.collected) return;
+      c.mesh.rotation.z += dt*2;
+      const d = c.mesh.position.distanceTo(playerMesh.position);
+      if(d < 0.85){
+        c.collected = true;
+        c.mesh.visible = false;
+        score += 10;
+        sfx.coin();
+        spawnBurst(c.mesh.position, 0xffb020, 14);
+        updateHUD();
+      }
+    });
+
+    // --- finish ---
+    if(playerBody.position.z < finishZ + 3){
+      score += Math.max(0, Math.round(300 - elapsed*3));
+      endGame(true);
+    }
+
+    updateParticles(dt);
+    updateHUD();
+
+    // --- camera follow ---
+    const camTarget = new THREE.Vector3(
+      playerMesh.position.x*0.4,
+      playerMesh.position.y + 3.2,
+      playerMesh.position.z + camDistance
+    );
+    camera.position.lerp(camTarget, 0.12);
+    camera.lookAt(playerMesh.position.x*0.4, playerMesh.position.y+0.6, playerMesh.position.z - 3);
+
+    finishGlow.intensity = 1 + Math.sin(t*4)*0.4;
+    coins.forEach(c=>{ if(!c.collected) c.mesh.position.y += Math.sin(t*3 + c.mesh.position.x)*0.0; });
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+/* ============================================================
+   UI WIRING
+   ============================================================ */
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  ensureAudio();
+  document.getElementById('startOverlay').classList.add('hidden');
+  resetGame();
+});
+document.getElementById('restartBtnWin').addEventListener('click', resetGame);
+document.getElementById('restartBtnLose').addEventListener('click', resetGame);
+document.getElementById('restartBtn2').addEventListener('click', ()=>{
+  document.getElementById('settingsPanel').classList.remove('open');
+  resetGame();
+});
+
+updateHUD();
+
+})();
+</script>
+</body>
+</html>
